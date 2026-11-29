@@ -1,6 +1,6 @@
 # Guiced IBM MQ
 
-Annotation-driven IBM MQ integration for GuicedEE using the IBM MQ JMS client.
+Annotation-driven IBM MQ integration for Guiced using the IBM MQ JMS client.
 
 ## Quick Start
 

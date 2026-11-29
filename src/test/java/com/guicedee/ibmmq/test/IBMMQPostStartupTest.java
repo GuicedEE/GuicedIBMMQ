@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Integration tests for the IBM MQ GuicedEE module using Testcontainers.
+ * Integration tests for the IBM MQ Guiced module using Testcontainers.
  * <p>
  * Uses the official IBM MQ developer image ({@code icr.io/ibm-messaging/mq:latest})
  * which pre-creates queue manager {@code QM1}, channel {@code DEV.APP.SVRCONN},
@@ -85,7 +85,7 @@ class IBMMQPostStartupTest
         assertNotNull(publisher, "Publisher for DEV.QUEUE.1 should be bound");
 
         // Send a message
-        publisher.publish("Hello IBM MQ from GuicedEE!");
+        publisher.publish("Hello IBM MQ from Guiced!");
 
         // Wait for consumer to receive the message
         boolean received = latch.await(30, TimeUnit.SECONDS);
@@ -93,7 +93,7 @@ class IBMMQPostStartupTest
 
         List<String> messages = TestQueueConsumer.getReceivedMessages();
         assertFalse(messages.isEmpty(), "Should have received at least one message");
-        assertEquals("Hello IBM MQ from GuicedEE!", messages.get(0));
+        assertEquals("Hello IBM MQ from Guiced!", messages.get(0));
     }
 
     @Test

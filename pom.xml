@@ -11,7 +11,7 @@
     <packaging>jar</packaging>
     <version>2.7.0-SNAPSHOT</version>
     <name>Guiced IBM MQ</name>
-    <description>Provides annotation-driven IBM MQ integration for GuicedEE</description>
+    <description>Provides annotation-driven IBM MQ integration for Guiced</description>
     <url>https://guicedee.com</url>
     <licenses>
         <license>
@@ -46,7 +46,7 @@
         <dependency>
             <groupId>com.ibm.mq</groupId>
             <artifactId>com.ibm.mq.jakarta.client</artifactId>
-            <!-- Use the versions managed by GuicedEE, including in the flattened consumer POM. -->
+            <!-- Use the versions managed by Guiced, including in the flattened consumer POM. -->
             <exclusions>
                 <exclusion>
                     <groupId>org.json</groupId>
