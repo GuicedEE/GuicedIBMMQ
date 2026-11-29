@@ -10,6 +10,10 @@ module com.guicedee.ibmmq {
     exports com.guicedee.ibmmq.implementations;
 
     requires transitive com.ibm.mq.jakarta;
+    requires transitive jakarta.messaging;
+    requires org.json;
+    requires org.bouncycastle.provider;
+    requires org.bouncycastle.pkix;
     requires com.guicedee.vertx;
     requires com.guicedee.client;
     requires static lombok;
