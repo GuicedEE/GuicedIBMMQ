@@ -25,20 +25,17 @@ import static org.junit.jupiter.api.Assertions.*;
  * and queues {@code DEV.QUEUE.1} through {@code DEV.QUEUE.5}.
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class IBMMQPostStartupTest
-{
+class IBMMQPostStartupTest {
     private static GenericContainer<?> mqContainer;
 
     @BeforeAll
-    static void startMQ()
-    {
+    static void startMQ() {
         mqContainer = new GenericContainer<>(DockerImageName.parse("icr.io/ibm-messaging/mq:latest"))
                 .withExposedPorts(1414, 9443)
                 .withEnv("LICENSE", "accept")
                 .withEnv("MQ_QMGR_NAME", "QM1")
                 .withEnv("MQ_APP_PASSWORD", "passw0rd")
-                .waitingFor(Wait.forSuccessfulCommand("chkmqready")
-                        .withStartupTimeout(Duration.ofMinutes(3)));
+                .waitingFor(Wait.forSuccessfulCommand("chkmqready").withStartupTimeout(Duration.ofMinutes(3)));
 
         mqContainer.start();
 
@@ -54,10 +51,8 @@ class IBMMQPostStartupTest
     }
 
     @AfterAll
-    static void stopMQ()
-    {
-        if (mqContainer != null)
-        {
+    static void stopMQ() {
+        if (mqContainer != null) {
             mqContainer.stop();
         }
         System.clearProperty("IBMMQ_HOST");
@@ -66,8 +61,7 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(1)
-    void testProduceAndConsumeMessage() throws Exception
-    {
+    void testProduceAndConsumeMessage() throws Exception {
         TestQueueConsumer.clearMessages();
         CountDownLatch latch = new CountDownLatch(1);
         TestQueueConsumer.setLatch(latch);
@@ -98,8 +92,7 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(2)
-    void testMultipleMessages() throws Exception
-    {
+    void testMultipleMessages() throws Exception {
         TestQueueConsumer.clearMessages();
         int messageCount = 5;
         CountDownLatch latch = new CountDownLatch(messageCount);
@@ -107,8 +100,7 @@ class IBMMQPostStartupTest
 
         IBMMQPublisher publisher = IGuiceContext.get(Key.get(IBMMQPublisher.class, Names.named("DEV.QUEUE.1")));
 
-        for (int i = 0; i < messageCount; i++)
-        {
+        for (int i = 0; i < messageCount; i++) {
             publisher.publish("message_" + i);
         }
 
@@ -119,8 +111,7 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(3)
-    void testTransactedConsumer() throws Exception
-    {
+    void testTransactedConsumer() throws Exception {
         TransactedQueueConsumer.clearMessages();
         CountDownLatch latch = new CountDownLatch(1);
         TransactedQueueConsumer.setLatch(latch);
@@ -140,8 +131,7 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(4)
-    void testPublishWithCorrelationId() throws Exception
-    {
+    void testPublishWithCorrelationId() throws Exception {
         TestQueueConsumer.clearMessages();
         CountDownLatch latch = new CountDownLatch(1);
         TestQueueConsumer.setLatch(latch);
@@ -156,8 +146,7 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(5)
-    void testPublishBytesMessage() throws Exception
-    {
+    void testPublishBytesMessage() throws Exception {
         // Bytes message goes to DEV.QUEUE.1 but our text consumer won't decode it as text.
         // We just verify it doesn't throw.
         IBMMQPublisher publisher = IGuiceContext.get(Key.get(IBMMQPublisher.class, Names.named("DEV.QUEUE.1")));
@@ -166,8 +155,7 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(6)
-    void testPublisherServiceInjection()
-    {
+    void testPublisherServiceInjection() {
         TestPublisherService service = IGuiceContext.get(TestPublisherService.class);
         assertNotNull(service, "Service should be injectable");
         assertNotNull(service.getQueue1Publisher(), "DEV.QUEUE.1 publisher should be injected");
@@ -176,9 +164,9 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(7)
-    void testPackageInfoConnectionDiscovery()
-    {
-        assertFalse(IBMMQPreStartup.getPackageConnections().isEmpty(),
+    void testPackageInfoConnectionDiscovery() {
+        assertFalse(
+                IBMMQPreStartup.getPackageConnections().isEmpty(),
                 "Should have discovered at least one package-level connection");
 
         boolean foundTestConnection = IBMMQPreStartup.getPackageConnections().values().stream()
@@ -189,16 +177,18 @@ class IBMMQPostStartupTest
 
     @Test
     @Order(8)
-    void testConsumerAndPublisherDiscovery()
-    {
-        assertTrue(IBMMQPreStartup.getQueueConsumerDefinitions().containsKey("DEV.QUEUE.1"),
+    void testConsumerAndPublisherDiscovery() {
+        assertTrue(
+                IBMMQPreStartup.getQueueConsumerDefinitions().containsKey("DEV.QUEUE.1"),
                 "DEV.QUEUE.1 consumer should be discovered");
-        assertTrue(IBMMQPreStartup.getQueueConsumerDefinitions().containsKey("DEV.QUEUE.2"),
+        assertTrue(
+                IBMMQPreStartup.getQueueConsumerDefinitions().containsKey("DEV.QUEUE.2"),
                 "DEV.QUEUE.2 consumer should be discovered");
-        assertTrue(IBMMQPreStartup.getQueuePublisherDefinitions().containsKey("DEV.QUEUE.1"),
+        assertTrue(
+                IBMMQPreStartup.getQueuePublisherDefinitions().containsKey("DEV.QUEUE.1"),
                 "DEV.QUEUE.1 publisher should be discovered");
-        assertTrue(IBMMQPreStartup.getQueuePublisherDefinitions().containsKey("DEV.QUEUE.2"),
+        assertTrue(
+                IBMMQPreStartup.getQueuePublisherDefinitions().containsKey("DEV.QUEUE.2"),
                 "DEV.QUEUE.2 publisher should be discovered");
     }
 }
-

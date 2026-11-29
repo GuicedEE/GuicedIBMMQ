@@ -24,8 +24,7 @@ import java.util.concurrent.Executors;
  * Post-startup initializer that creates JMS consumers for IBM MQ queues and topics.
  */
 @Log4j2
-public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup>
-{
+public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup> {
     @Inject
     private Vertx vertx;
 
@@ -42,41 +41,42 @@ public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup>
     });
 
     @Override
-    public List<Uni<Boolean>> postLoad()
-    {
+    public List<Uni<Boolean>> postLoad() {
         return List.of(Uni.createFrom().item(() -> {
             IBMMQPreStartup.getQueueConsumerDefinitions().forEach((queueName, queueDef) -> {
-                String connectionName = IBMMQPreStartup.getQueueConnectionNames().getOrDefault(queueName, "default");
+                String connectionName =
+                        IBMMQPreStartup.getQueueConnectionNames().getOrDefault(queueName, "default");
                 ConnectionFactory cf = IBMMQModule.getConnectionFactories().get(connectionName);
 
-                if (cf == null)
-                {
+                if (cf == null) {
                     // Fall back to first available
-                    cf = IBMMQModule.getConnectionFactories().values().stream().findFirst().orElse(null);
+                    cf = IBMMQModule.getConnectionFactories().values().stream()
+                            .findFirst()
+                            .orElse(null);
                 }
 
-                if (cf == null)
-                {
-                    log.error("No ConnectionFactory found for IBM MQ consumer on queue '{}', connection '{}'", queueName, connectionName);
+                if (cf == null) {
+                    log.error(
+                            "No ConnectionFactory found for IBM MQ consumer on queue '{}', connection '{}'",
+                            queueName,
+                            connectionName);
                     return;
                 }
 
-                Class<? extends IBMMQConsumer> consumerClass = IBMMQPreStartup.getQueueConsumerClass().get(queueName);
-                if (consumerClass == null)
-                {
+                Class<? extends IBMMQConsumer> consumerClass =
+                        IBMMQPreStartup.getQueueConsumerClass().get(queueName);
+                if (consumerClass == null) {
                     log.warn("No consumer class found for queue '{}', skipping.", queueName);
                     return;
                 }
 
                 IBMMQQueueOptions options = queueDef.options();
-                if (!options.autobind())
-                {
+                if (!options.autobind()) {
                     log.debug("IBM MQ consumer for queue '{}' has autobind=false, skipping auto-start.", queueName);
                     return;
                 }
 
-                for (int i = 0; i < options.consumerCount(); i++)
-                {
+                for (int i = 0; i < options.consumerCount(); i++) {
                     startConsumer(cf, queueName, queueDef, consumerClass, options, i);
                 }
             });
@@ -84,97 +84,104 @@ public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup>
         }));
     }
 
-    private void startConsumer(ConnectionFactory cf, String queueName, IBMMQQueueDefinition queueDef,
-                               Class<? extends IBMMQConsumer> consumerClass, IBMMQQueueOptions options, int index)
-    {
-        try
-        {
-            int sessionMode = options.transacted() ? JMSContext.SESSION_TRANSACTED :
-                    (options.autoAck() ? JMSContext.AUTO_ACKNOWLEDGE : JMSContext.CLIENT_ACKNOWLEDGE);
+    private void startConsumer(
+            ConnectionFactory cf,
+            String queueName,
+            IBMMQQueueDefinition queueDef,
+            Class<? extends IBMMQConsumer> consumerClass,
+            IBMMQQueueOptions options,
+            int index) {
+        try {
+            int sessionMode = options.transacted()
+                    ? JMSContext.SESSION_TRANSACTED
+                    : (options.autoAck() ? JMSContext.AUTO_ACKNOWLEDGE : JMSContext.CLIENT_ACKNOWLEDGE);
 
             JMSContext jmsContext = cf.createContext(sessionMode);
             String consumerKey = queueName + "_" + index;
             consumerContexts.put(consumerKey, jmsContext);
 
             Destination destination;
-            if (options.topic())
-            {
+            if (options.topic()) {
                 destination = jmsContext.createTopic(queueName);
-            }
-            else
-            {
+            } else {
                 destination = jmsContext.createQueue(queueName);
             }
 
             JMSConsumer consumer;
             String selector = options.messageSelector().isEmpty() ? null : options.messageSelector();
 
-            if (options.topic() && !options.durableSubscription().isEmpty())
-            {
-                consumer = jmsContext.createDurableConsumer((Topic) destination, options.durableSubscription() + "_" + index, selector, false);
-            }
-            else
-            {
-                consumer = selector != null ? jmsContext.createConsumer(destination, selector) : jmsContext.createConsumer(destination);
+            if (options.topic() && !options.durableSubscription().isEmpty()) {
+                consumer = jmsContext.createDurableConsumer(
+                        (Topic) destination, options.durableSubscription() + "_" + index, selector, false);
+            } else {
+                consumer = selector != null
+                        ? jmsContext.createConsumer(destination, selector)
+                        : jmsContext.createConsumer(destination);
             }
 
             jmsConsumers.put(consumerKey, consumer);
 
             // Start polling in a dedicated thread via Vert.x worker
-            consumerExecutor.submit(() -> pollMessages(consumer, queueName, queueDef, consumerClass, options, jmsContext));
+            consumerExecutor.submit(
+                    () -> pollMessages(consumer, queueName, queueDef, consumerClass, options, jmsContext));
 
-            log.info("IBM MQ consumer started for {} '{}' (instance {})", options.topic() ? "topic" : "queue", queueName, index);
-        }
-        catch (JMSRuntimeException e)
-        {
+            log.info(
+                    "IBM MQ consumer started for {} '{}' (instance {})",
+                    options.topic() ? "topic" : "queue",
+                    queueName,
+                    index);
+        } catch (JMSRuntimeException e) {
             log.error("Failed to start IBM MQ consumer for queue '{}' (instance {})", queueName, index, e);
         }
     }
 
-    private void pollMessages(JMSConsumer consumer, String queueName, IBMMQQueueDefinition queueDef,
-                              Class<? extends IBMMQConsumer> consumerClass, IBMMQQueueOptions options, JMSContext jmsContext)
-    {
-        while (!Thread.currentThread().isInterrupted())
-        {
-            try
-            {
+    private void pollMessages(
+            JMSConsumer consumer,
+            String queueName,
+            IBMMQQueueDefinition queueDef,
+            Class<? extends IBMMQConsumer> consumerClass,
+            IBMMQQueueOptions options,
+            JMSContext jmsContext) {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
                 Message message = consumer.receive(options.receiveTimeoutMs());
-                if (message != null)
-                {
-                    if (options.worker())
-                    {
-                        vertx.executeBlocking(() -> {
-                            executeConsumer(message, queueName, queueDef, consumerClass, options, jmsContext);
-                            return true;
-                        }, false);
-                    }
-                    else
-                    {
+                if (message != null) {
+                    if (options.worker()) {
+                        vertx.executeBlocking(
+                                () -> {
+                                    executeConsumer(message, queueName, queueDef, consumerClass, options, jmsContext);
+                                    return true;
+                                },
+                                false);
+                    } else {
                         executeConsumer(message, queueName, queueDef, consumerClass, options, jmsContext);
                     }
                 }
-            }
-            catch (JMSRuntimeException e)
-            {
-                if (!Thread.currentThread().isInterrupted())
-                {
+            } catch (JMSRuntimeException e) {
+                if (!Thread.currentThread().isInterrupted()) {
                     log.error("Error receiving message from queue '{}'", queueName, e);
-                    try { Thread.sleep(1000); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); }
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
             }
         }
     }
 
-    private void executeConsumer(Message message, String queueName, IBMMQQueueDefinition queueDef,
-                                 Class<? extends IBMMQConsumer> consumerClass, IBMMQQueueOptions options, JMSContext jmsContext)
-    {
+    private void executeConsumer(
+            Message message,
+            String queueName,
+            IBMMQQueueDefinition queueDef,
+            Class<? extends IBMMQConsumer> consumerClass,
+            IBMMQQueueOptions options,
+            JMSContext jmsContext) {
         CallScoper scopedRunner = null;
         boolean started = false;
-        try
-        {
+        try {
             scopedRunner = IGuiceContext.get(CallScoper.class);
-            if (!scopedRunner.isStartedScope())
-            {
+            if (!scopedRunner.isStartedScope()) {
                 scopedRunner.enter();
                 started = true;
             }
@@ -186,36 +193,29 @@ public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup>
             var mqConsumer = IGuiceContext.get(Key.get(IBMMQConsumer.class, Names.named(queueName)));
             mqConsumer.consume(message);
 
-            if (options.transacted())
-            {
+            if (options.transacted()) {
                 jmsContext.commit();
-            }
-            else if (!options.autoAck())
-            {
+            } else if (!options.autoAck()) {
                 message.acknowledge();
             }
-        }
-        catch (Throwable t)
-        {
+        } catch (Throwable t) {
             log.error("Error processing IBM MQ message for queue '{}'", queueName, t);
-            if (options.transacted())
-            {
-                try { jmsContext.rollback(); } catch (Exception e) { log.error("Rollback failed for queue '{}'", queueName, e); }
+            if (options.transacted()) {
+                try {
+                    jmsContext.rollback();
+                } catch (Exception e) {
+                    log.error("Rollback failed for queue '{}'", queueName, e);
+                }
             }
-        }
-        finally
-        {
-            if (started && scopedRunner != null)
-            {
+        } finally {
+            if (started && scopedRunner != null) {
                 scopedRunner.exit();
             }
         }
     }
 
     @Override
-    public Integer sortOrder()
-    {
+    public Integer sortOrder() {
         return Integer.MAX_VALUE - 200;
     }
 }
-

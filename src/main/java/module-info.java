@@ -6,6 +6,7 @@ import com.guicedee.ibmmq.implementations.*;
 
 module com.guicedee.ibmmq {
     requires com.guicedee.jsonrepresentation;
+
     exports com.guicedee.ibmmq;
     exports com.guicedee.ibmmq.implementations;
 
@@ -17,16 +18,22 @@ module com.guicedee.ibmmq {
     requires com.guicedee.vertx;
     requires com.guicedee.client;
     requires static lombok;
-
     requires io.github.classgraph;
     requires org.apache.commons.lang3;
 
-    provides IGuicePostStartup with IBMMQPostStartup;
-    provides IGuiceModule with IBMMQModule;
-    provides IGuicePreStartup with IBMMQPreStartup;
-    provides IGuicePreDestroy with IBMMQPreDestroy;
+    provides IGuicePostStartup with
+            IBMMQPostStartup;
+    provides IGuiceModule with
+            IBMMQModule;
+    provides IGuicePreStartup with
+            IBMMQPreStartup;
+    provides IGuicePreDestroy with
+            IBMMQPreDestroy;
 
-    opens com.guicedee.ibmmq to com.google.guice, tools.jackson.databind;
-    opens com.guicedee.ibmmq.implementations to tools.jackson.databind, com.google.guice;
+    opens com.guicedee.ibmmq to
+            com.google.guice,
+            tools.jackson.databind;
+    opens com.guicedee.ibmmq.implementations to
+            tools.jackson.databind,
+            com.google.guice;
 }
-

@@ -15,53 +15,38 @@ import java.util.concurrent.CountDownLatch;
 /**
  * Test consumer for the DEV.QUEUE.1 queue.
  */
-@IBMMQQueueDefinition(
-        value = "DEV.QUEUE.1",
-        options = @IBMMQQueueOptions(worker = true, autoAck = true)
-)
+@IBMMQQueueDefinition(value = "DEV.QUEUE.1", options = @IBMMQQueueOptions(worker = true, autoAck = true))
 @Singleton
-public class TestQueueConsumer implements IBMMQConsumer
-{
+public class TestQueueConsumer implements IBMMQConsumer {
     private static final CopyOnWriteArrayList<String> receivedMessages = new CopyOnWriteArrayList<>();
     private static volatile CountDownLatch latch = new CountDownLatch(1);
 
-    public static void setLatch(CountDownLatch newLatch)
-    {
+    public static void setLatch(CountDownLatch newLatch) {
         latch = newLatch;
     }
 
-    public static List<String> getReceivedMessages()
-    {
+    public static List<String> getReceivedMessages() {
         return receivedMessages;
     }
 
-    public static void clearMessages()
-    {
+    public static void clearMessages() {
         receivedMessages.clear();
     }
 
     @Override
-    public void consume(Message message)
-    {
-        try
-        {
+    public void consume(Message message) {
+        try {
             String text;
-            if (message instanceof TextMessage tm)
-            {
+            if (message instanceof TextMessage tm) {
                 text = tm.getText();
-            }
-            else
-            {
+            } else {
                 text = message.getJMSMessageID();
             }
             System.out.println("Consumed from DEV.QUEUE.1 - " + text);
             receivedMessages.add(text);
             latch.countDown();
-        }
-        catch (JMSException e)
-        {
+        } catch (JMSException e) {
             throw new RuntimeException(e);
         }
     }
 }
-

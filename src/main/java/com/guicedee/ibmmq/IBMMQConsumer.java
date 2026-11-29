@@ -5,8 +5,7 @@ import jakarta.jms.Message;
 /**
  * Contract for consuming messages from an IBM MQ queue or topic.
  */
-public interface IBMMQConsumer
-{
+public interface IBMMQConsumer {
     /**
      * Handles a single JMS message from IBM MQ.
      *
@@ -14,4 +13,3 @@ public interface IBMMQConsumer
      */
     void consume(Message message);
 }
-

@@ -9,9 +9,7 @@
         queueManager = "QM1",
         channel = "DEV.APP.SVRCONN",
         user = "app",
-        password = "passw0rd"
-)
+        password = "passw0rd")
 package com.guicedee.ibmmq.test;
 
 import com.guicedee.ibmmq.IBMMQConnectionOptions;
-

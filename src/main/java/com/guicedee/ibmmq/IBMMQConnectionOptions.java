@@ -11,8 +11,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.PACKAGE})
-public @interface IBMMQConnectionOptions
-{
+public @interface IBMMQConnectionOptions {
     /**
      * @return Logical name of this connection for diagnostics and bindings.
      */
@@ -98,4 +97,3 @@ public @interface IBMMQConnectionOptions
      */
     String clientId() default "";
 }
-

@@ -10,8 +10,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
-public @interface IBMMQQueueOptions
-{
+public @interface IBMMQQueueOptions {
     /**
      * @return Whether to auto-acknowledge messages (JMS AUTO_ACKNOWLEDGE).
      */
@@ -72,4 +71,3 @@ public @interface IBMMQQueueOptions
      */
     long timeToLive() default 0;
 }
-

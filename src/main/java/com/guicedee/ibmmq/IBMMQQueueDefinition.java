@@ -11,8 +11,7 @@ import java.lang.annotation.Target;
  */
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.FIELD})
-public @interface IBMMQQueueDefinition
-{
+public @interface IBMMQQueueDefinition {
     /**
      * @return The queue name to consume from or publish to.
      */
@@ -28,4 +27,3 @@ public @interface IBMMQQueueDefinition
      */
     String connection() default "default";
 }
-
