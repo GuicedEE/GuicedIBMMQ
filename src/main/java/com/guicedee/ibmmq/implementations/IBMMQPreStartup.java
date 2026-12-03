@@ -1,18 +1,18 @@
 package com.guicedee.ibmmq.implementations;
 
-import com.guicedee.client.utils.ClassLoading;
-
 import com.google.common.base.Strings;
+import com.google.inject.Key;
+import com.google.inject.name.Names;
 import com.guicedee.client.IGuiceContext;
 import com.guicedee.client.services.lifecycle.IGuicePreStartup;
+import com.guicedee.client.utils.ClassLoading;
+import com.guicedee.client.utils.Discovery;
 import com.guicedee.ibmmq.*;
 import com.guicedee.vertx.spi.VertXPreStartup;
 import io.github.classgraph.ClassInfo;
 import io.github.classgraph.ClassInfoList;
 import io.github.classgraph.ScanResult;
 import io.vertx.core.Future;
-import com.google.inject.Key;
-import com.google.inject.name.Names;
 import jakarta.inject.Named;
 import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
@@ -80,11 +80,49 @@ public class IBMMQPreStartup implements IGuicePreStartup<IBMMQPreStartup> {
     @Override
     public List<Future<Boolean>> onStartup() {
         return List.of(VertXPreStartup.getVertx().executeBlocking(() -> {
-            ScanResult scanResult = IGuiceContext.instance().getScanResult();
             Set<Class<?>> completedConsumers = new HashSet<>();
-            processConnections(scanResult, completedConsumers);
+            if (Discovery.isSpiOnly()) {
+                processRegisteredConnections(completedConsumers);
+            } else {
+                processConnections(IGuiceContext.instance().getScanResult(), completedConsumers);
+            }
             return true;
         }));
+    }
+
+    private void processRegisteredConnections(Set<Class<?>> completedConsumers) {
+        for (Class<?> type : Discovery.annotatedClasses(IBMMQConnectionOptions.class)) {
+            if (!type.getSimpleName().equals("package-info")) {
+                registerConnection(type.getPackageName(), type.getAnnotation(IBMMQConnectionOptions.class),
+                        completedConsumers);
+            }
+        }
+        for (Package source : Discovery.registeredPackages()) {
+            var connection = source.getAnnotation(IBMMQConnectionOptions.class);
+            if (connection != null) {
+                registerConnection(source.getName(), connection, completedConsumers);
+            }
+        }
+    }
+
+    private void registerConnection(String packageName, IBMMQConnectionOptions annotation,
+                                    Set<Class<?>> completedConsumers) {
+        var connection = wrapConnectionOptions(annotation.value(), annotation);
+        String name = connection.value();
+        packageConnections.computeIfAbsent(packageName, ignored -> new ArrayList<>()).add(connection);
+        packageConnectionNames.put(packageName, name);
+        var packageClasses = Discovery.registeredClasses().stream()
+                .filter(type -> type.getPackageName().equals(packageName)
+                        || type.getPackageName().startsWith(packageName + "."))
+                .toList();
+        for (Class<?> type : packageClasses) {
+            if (IBMMQConsumer.class.isAssignableFrom(type) && type.isAnnotationPresent(IBMMQQueueDefinition.class)) {
+                registerConsumer(type.asSubclass(IBMMQConsumer.class), name, completedConsumers);
+            }
+        }
+        for (Class<?> type : packageClasses) {
+            registerFieldPublishers(type, name);
+        }
     }
 
     private void processConnections(ScanResult scanResult, Set<Class<?>> completedConsumers) {
@@ -156,29 +194,21 @@ public class IBMMQPreStartup implements IGuicePreStartup<IBMMQPreStartup> {
         for (ClassInfo consumerClassInfo : consumers) {
             Class<? extends IBMMQConsumer> consumerClass =
                     (Class<? extends IBMMQConsumer>) ClassLoading.loadClass(consumerClassInfo);
-            if (completedConsumers.contains(consumerClass)) {
-                continue;
-            }
-            completedConsumers.add(consumerClass);
-
-            var queueDef = consumerClass.getAnnotation(IBMMQQueueDefinition.class);
-            IBMMQQueueDefinition wrappedDef = wrapQueueDefinition(queueDef);
-            String queueName = wrappedDef.value();
-
-            queueConsumerDefinitions.put(queueName, wrappedDef);
-            queueConsumerClass.put(queueName, consumerClass);
-            queueConsumerKeys.put(queueName, Key.get(consumerClass, Names.named(queueName)));
-            queueConnectionNames.putIfAbsent(
-                    queueName,
-                    wrappedDef.connection().isEmpty() || wrappedDef.connection().equals("default")
-                            ? connectionName
-                            : wrappedDef.connection());
-
-            // Also register publisher for this queue
-            registerPublisher(queueName, connectionName, wrappedDef);
-
-            log.debug("Found IBM MQ Consumer - {} - {}", queueName, connectionName);
+            registerConsumer(consumerClass, connectionName, completedConsumers);
         }
+    }
+
+    private void registerConsumer(Class<? extends IBMMQConsumer> consumerClass, String connectionName,
+                                  Set<Class<?>> completedConsumers) {
+        if (!completedConsumers.add(consumerClass)) return;
+        var queueDef = consumerClass.getAnnotation(IBMMQQueueDefinition.class);
+        IBMMQQueueDefinition wrappedDef = wrapQueueDefinition(queueDef);
+        String queueName = wrappedDef.value();
+        queueConsumerDefinitions.put(queueName, wrappedDef);
+        queueConsumerClass.put(queueName, consumerClass);
+        queueConsumerKeys.put(queueName, Key.get(consumerClass, Names.named(queueName)));
+        registerPublisher(queueName, connectionName, wrappedDef);
+        log.debug("Found IBM MQ Consumer - {} - {}", queueName, connectionName);
     }
 
     private void processPublishers(List<ClassInfo> classInfos, String connectionName) {
@@ -188,13 +218,14 @@ public class IBMMQPreStartup implements IGuicePreStartup<IBMMQPreStartup> {
                                 .anyMatch(a -> a.getTypeSignatureOrTypeDescriptor()
                                         .toString()
                                         .equals("com.guicedee.ibmmq.IBMMQPublisher")))
-                .forEach(publisherClassInfo -> registerFieldPublishers(publisherClassInfo, connectionName));
+                .forEach(publisherClassInfo -> registerFieldPublishers(ClassLoading.loadClass(publisherClassInfo),
+                        connectionName));
     }
 
-    private void registerFieldPublishers(ClassInfo publisherClassInfo, String connectionName) {
-        var fields = getPublisherFields(publisherClassInfo);
+    private void registerFieldPublishers(Class<?> publisherClass, String connectionName) {
+        var fields = getPublisherFields(publisherClass);
         for (Field field : fields) {
-            String queueName = getQueueNameFromField(field, publisherClassInfo);
+            String queueName = getQueueNameFromField(field, publisherClass);
             if (queueName != null && !queuePublisherDefinitions.containsKey(queueName)) {
                 var queueDef = field.getAnnotation(IBMMQQueueDefinition.class);
                 IBMMQQueueDefinition wrappedDef =
@@ -215,19 +246,18 @@ public class IBMMQPreStartup implements IGuicePreStartup<IBMMQPreStartup> {
                         : wrappedDef.connection());
     }
 
-    private String getQueueNameFromField(Field field, ClassInfo publisherClassInfo) {
+    private String getQueueNameFromField(Field field, Class<?> publisherClass) {
         if (field.isAnnotationPresent(Named.class)) {
             return field.getAnnotation(Named.class).value();
         } else if (field.isAnnotationPresent(com.google.inject.name.Named.class)) {
             return field.getAnnotation(com.google.inject.name.Named.class).value();
         } else {
-            var queueDef = ClassLoading.loadClass(publisherClassInfo).getAnnotation(IBMMQQueueDefinition.class);
+            var queueDef = publisherClass.getAnnotation(IBMMQQueueDefinition.class);
             return queueDef != null ? queueDef.value() : null;
         }
     }
 
-    private List<Field> getPublisherFields(ClassInfo aClass) {
-        Class<?> clazz = ClassLoading.loadClass(aClass);
+    private List<Field> getPublisherFields(Class<?> clazz) {
         return Arrays.stream(clazz.getDeclaredFields())
                 .filter(field -> !Modifier.isFinal(field.getModifiers()) && !Modifier.isStatic(field.getModifiers()))
                 .filter(field -> {
