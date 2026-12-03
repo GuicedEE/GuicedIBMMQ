@@ -1,0 +1,275 @@
+{
+  "reflection": [
+    {
+      "type": "com.ibm.mq.MQEnvironment",
+      "methods": [
+        {
+          "name": "forceAllowClientConnection",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.constants.CMQC",
+      "allPublicFields": true
+    },
+    {
+      "type": "com.ibm.mq.ese.jmqi.ESEJMQI",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "com.ibm.mq.jmqi.JmqiEnvironment",
+            "int",
+            "com.ibm.mq.jmqi.JmqiMQ"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.headers.internal.MQMessageWrapper",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.io.DataInput"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jakarta.jms.MQConnectionFactory",
+      "fields": [
+        {
+          "name": "portSet"
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jakarta.jms.MQJMSComponent",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.internal.charset.HP1051Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.internal.charset.IBM37Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.internal.charset.IBM437Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.internal.charset.IBM500Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.internal.charset.IBM850Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.internal.charset.IBM866Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.internal.charset.IBM930Charset",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.mq.jmqi.remote.api.RemoteFAP",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "com.ibm.mq.jmqi.JmqiEnvironment",
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.msg.client.commonservices.j2se.J2SEComponent",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.msg.client.commonservices.propertystore.PropertyStoreControl"
+    },
+    {
+      "type": "com.ibm.msg.client.commonservices.propertystore.PropertyStoreControlImpl"
+    },
+    {
+      "type": "com.ibm.msg.client.jakarta.jms.admin.JmsConnectionFactoryImpl"
+    },
+    {
+      "type": "com.ibm.msg.client.jakarta.jms.admin.JmsJndiConnectionFactoryImpl"
+    },
+    {
+      "type": "com.ibm.msg.client.jakarta.jms.internal.JMSComponent",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.msg.client.jakarta.jms.internal.JmsFactoryFactoryImpl",
+      "methods": [
+        {
+          "name": "getInstance",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        },
+        {
+          "name": "getInstance",
+          "parameterTypes": [
+            "int"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "com.ibm.msg.client.jakarta.jms.internal.JmsPropertyContextImpl"
+    },
+    {
+      "type": "com.ibm.msg.client.jakarta.jms.internal.JmsReadablePropertyContextImpl"
+    },
+    {
+      "type": "com.ibm.msg.client.jakarta.wmq.factories.WMQComponent",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.io.DataInputStream",
+      "methods": [
+        {
+          "name": "mark",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "reset",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "java.io.FilterInputStream",
+      "methods": [
+        {
+          "name": "mark",
+          "parameterTypes": [
+            "int"
+          ]
+        },
+        {
+          "name": "reset",
+          "parameterTypes": []
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "bundle": "com.ibm.mq.headers.internal.HeaderMessages"
+    },
+    {
+      "bundle": "com.ibm.mq.jakarta.jms.resources.JMSMQ_MessageResourceBundle"
+    },
+    {
+      "bundle": "com.ibm.msg.client.commonservices.resources.JMSCS_MessageResourceBundle"
+    },
+    {
+      "bundle": "com.ibm.msg.client.jakarta.wmq.common.internal.resources.JMSCMQ_MessageResourceBundle"
+    },
+    {
+      "bundle": "com.ibm.msg.client.jakarta.wmq.compat.jms.internal.services.resources.MQJMS_MessageResourceBundle"
+    },
+    {
+      "bundle": "com.ibm.msg.client.jakarta.wmq.factories.resources.JMSFMQ_MessageResourceBundle"
+    },
+    {
+      "bundle": "com.ibm.msg.client.jakarta.wmq.internal.resources.JMSWMQ_MessageResourceBundle"
+    },
+    {
+      "module": "com.ibm.mq.jakarta",
+      "glob": "META-INF/compinfo.properties"
+    },
+    {
+      "module": "com.ibm.mq.jakarta",
+      "glob": "META-INF/jmqiCharsets.dat"
+    },
+    {
+      "module": "com.ibm.mq.jakarta",
+      "glob": "META-INF/ccsid_merged.map"
+    },
+    {
+      "module": "com.ibm.mq.jakarta",
+      "glob": "META-INF/jmqiversion.properties"
+    },
+    {
+      "module": "com.ibm.mq.jakarta",
+      "glob": "META-INF/version.properties"
+    },
+    {
+      "module": "com.ibm.mq.jakarta",
+      "glob": "com/ibm/**/*.properties"
+    },
+    {
+      "bundle": "com.ibm.mq.jmqi.internal.messages"
+    }
+  ]
+}
