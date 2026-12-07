@@ -3,6 +3,9 @@ package com.guicedee.ibmmq.implementations;
 import com.guicedee.client.services.lifecycle.IGuicePreDestroy;
 import lombok.extern.log4j.Log4j2;
 
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
 /**
  * Cleans up IBM MQ JMS consumers, publishers, and connections on application shutdown.
  */
@@ -11,6 +14,7 @@ public class IBMMQPreDestroy implements IGuicePreDestroy<IBMMQPreDestroy> {
     @Override
     public void onDestroy() {
         log.info("Shutting down IBM MQ consumers and connections...");
+        var pollers = IBMMQPostStartup.stopPolling();
 
         // Close all JMS consumers
         IBMMQPostStartup.getJmsConsumers().forEach((key, consumer) -> {
@@ -22,6 +26,18 @@ public class IBMMQPreDestroy implements IGuicePreDestroy<IBMMQPreDestroy> {
             }
         });
 
+        if (pollers != null) {
+            try {
+                if (!pollers.awaitTermination(30, TimeUnit.SECONDS)) {
+                    pollers.shutdownNow();
+                    log.error("IBM MQ pollers did not stop within 30 seconds");
+                }
+            } catch (InterruptedException interrupted) {
+                pollers.shutdownNow();
+                Thread.currentThread().interrupt();
+            }
+        }
+
         // Close all JMS contexts
         IBMMQPostStartup.getConsumerContexts().forEach((key, context) -> {
             try {
@@ -32,11 +48,18 @@ public class IBMMQPreDestroy implements IGuicePreDestroy<IBMMQPreDestroy> {
             }
         });
 
+        List.copyOf(IBMMQModule.ownedPublishers).forEach(com.guicedee.ibmmq.IBMMQPublisher::close);
+        IBMMQModule.ownedPublishers.clear();
+        IBMMQPostStartup.getJmsConsumers().clear();
+        IBMMQPostStartup.getConsumerContexts().clear();
+        IBMMQModule.getConnectionFactories().clear();
+        IBMMQPreStartup.clearDiscovery();
+
         log.info("IBM MQ shutdown complete.");
     }
 
     @Override
-    public Integer sortOrder() {
-        return Integer.MAX_VALUE - 100;
+    public Integer shutdownSortOrder() {
+        return Integer.MAX_VALUE - 1000;
     }
 }

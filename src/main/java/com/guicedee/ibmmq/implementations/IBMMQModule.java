@@ -27,6 +27,9 @@ public class IBMMQModule extends AbstractModule implements IGuiceModule<IBMMQMod
     @Getter
     private static final Map<String, ConnectionFactory> connectionFactories = new HashMap<>();
 
+    static final Set<IBMMQPublisher> ownedPublishers = Collections.synchronizedSet(
+            Collections.newSetFromMap(new IdentityHashMap<>()));
+
     @Override
     protected void configure() {
         Set<String> completedPublishers = new HashSet<>();
@@ -81,8 +84,12 @@ public class IBMMQModule extends AbstractModule implements IGuiceModule<IBMMQMod
                                 || (!connectionFactories.containsKey(connName) && cf != null)) {
                             completedPublishers.add(queueName);
                             bind(Key.get(IBMMQPublisher.class, Names.named(queueName)))
-                                    .toProvider(() -> new IBMMQPublisher(
-                                            cf, queueName, queueDef.options().topic(), queueDef.options()))
+                                    .toProvider(() -> {
+                                        var publisher = new IBMMQPublisher(
+                                                cf, queueName, queueDef.options().topic(), queueDef.options());
+                                        ownedPublishers.add(publisher);
+                                        return publisher;
+                                    })
                                     .in(Singleton.class);
                         }
                     }

@@ -8,6 +8,9 @@ module com.guicedee.ibmmq.test {
     requires org.apache.commons.lang3;
     requires jakarta.messaging;
 
+    provides com.guicedee.client.services.IGuiceDiscovery with
+            com.guicedee.ibmmq.test.IBMMQResetTest.Index;
+
     opens com.guicedee.ibmmq.test to
             com.google.guice,
             tools.jackson.databind,

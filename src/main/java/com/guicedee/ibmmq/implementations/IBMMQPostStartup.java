@@ -9,7 +9,6 @@ import com.guicedee.client.scopes.CallScopeProperties;
 import com.guicedee.client.scopes.CallScopeSource;
 import com.guicedee.client.services.lifecycle.IGuicePostStartup;
 import com.guicedee.ibmmq.*;
-import com.guicedee.vertx.spi.VertXPreStartup;
 import io.smallrye.mutiny.Uni;
 import io.vertx.core.Vertx;
 import jakarta.jms.*;
@@ -17,6 +16,7 @@ import lombok.Getter;
 import lombok.extern.log4j.Log4j2;
 
 import java.util.*;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -34,15 +34,24 @@ public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup> {
     @Getter
     private static final Map<String, JMSConsumer> jmsConsumers = new HashMap<>();
 
-    private static final ExecutorService consumerExecutor = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "ibmmq-consumer-poller");
-        t.setDaemon(true);
-        return t;
-    });
+    private static ExecutorService consumerExecutor;
 
     @Override
     public List<Uni<Boolean>> postLoad() {
-        return List.of(Uni.createFrom().item(() -> {
+        return List.of(Uni.createFrom().completionStage(() -> vertx.executeBlocking(() -> {
+            startConsumers();
+            return true;
+        }).toCompletionStage()));
+    }
+
+    private void startConsumers() {
+        synchronized (IBMMQPostStartup.class) {
+            var executor = Executors.newCachedThreadPool(runnable -> {
+                var thread = new Thread(runnable, "ibmmq-consumer-poller");
+                thread.setDaemon(true);
+                return thread;
+            });
+            consumerExecutor = executor;
             IBMMQPreStartup.getQueueConsumerDefinitions().forEach((queueName, queueDef) -> {
                 String connectionName =
                         IBMMQPreStartup.getQueueConnectionNames().getOrDefault(queueName, "default");
@@ -77,14 +86,21 @@ public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup> {
                 }
 
                 for (int i = 0; i < options.consumerCount(); i++) {
-                    startConsumer(cf, queueName, queueDef, consumerClass, options, i);
+                    startConsumer(executor, cf, queueName, queueDef, consumerClass, options, i);
                 }
             });
-            return true;
-        }));
+        }
+    }
+
+    static synchronized ExecutorService stopPolling() {
+        var executor = consumerExecutor;
+        if (executor != null) executor.shutdown();
+        consumerExecutor = null;
+        return executor;
     }
 
     private void startConsumer(
+            ExecutorService executor,
             ConnectionFactory cf,
             String queueName,
             IBMMQQueueDefinition queueDef,
@@ -121,9 +137,8 @@ public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup> {
 
             jmsConsumers.put(consumerKey, consumer);
 
-            // Start polling in a dedicated thread via Vert.x worker
-            consumerExecutor.submit(
-                    () -> pollMessages(consumer, queueName, queueDef, consumerClass, options, jmsContext));
+            executor.submit(
+                    () -> pollMessages(executor, consumer, queueName, queueDef, consumerClass, options, jmsContext));
 
             log.info(
                     "IBM MQ consumer started for {} '{}' (instance {})",
@@ -132,33 +147,39 @@ public class IBMMQPostStartup implements IGuicePostStartup<IBMMQPostStartup> {
                     index);
         } catch (JMSRuntimeException e) {
             log.error("Failed to start IBM MQ consumer for queue '{}' (instance {})", queueName, index, e);
+            throw e;
         }
     }
 
     private void pollMessages(
+            ExecutorService executor,
             JMSConsumer consumer,
             String queueName,
             IBMMQQueueDefinition queueDef,
             Class<? extends IBMMQConsumer> consumerClass,
             IBMMQQueueOptions options,
             JMSContext jmsContext) {
-        while (!Thread.currentThread().isInterrupted()) {
+        while (!executor.isShutdown() && !Thread.currentThread().isInterrupted()) {
             try {
                 Message message = consumer.receive(options.receiveTimeoutMs());
-                if (message != null) {
+                if (message != null && !executor.isShutdown()) {
                     if (options.worker()) {
                         vertx.executeBlocking(
                                 () -> {
                                     executeConsumer(message, queueName, queueDef, consumerClass, options, jmsContext);
                                     return true;
                                 },
-                                false);
+                                false).toCompletionStage().toCompletableFuture().get();
                     } else {
                         executeConsumer(message, queueName, queueDef, consumerClass, options, jmsContext);
                     }
                 }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException e) {
+                log.error("Error processing IBM MQ message from queue '{}'", queueName, e.getCause());
             } catch (JMSRuntimeException e) {
-                if (!Thread.currentThread().isInterrupted()) {
+                if (!executor.isShutdown() && !Thread.currentThread().isInterrupted()) {
                     log.error("Error receiving message from queue '{}'", queueName, e);
                     try {
                         Thread.sleep(1000);

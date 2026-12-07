@@ -77,6 +77,17 @@ public class IBMMQPreStartup implements IGuicePreStartup<IBMMQPreStartup> {
     @Getter
     private static final Map<String, String> packageConnectionNames = new HashMap<>();
 
+    static void clearDiscovery() {
+        packageConnections.clear();
+        queueConsumerDefinitions.clear();
+        queueConsumerClass.clear();
+        queueConsumerKeys.clear();
+        queuePublisherDefinitions.clear();
+        queuePublisherKeys.clear();
+        queueConnectionNames.clear();
+        packageConnectionNames.clear();
+    }
+
     @Override
     public List<Future<Boolean>> onStartup() {
         return List.of(VertXPreStartup.getVertx().executeBlocking(() -> {

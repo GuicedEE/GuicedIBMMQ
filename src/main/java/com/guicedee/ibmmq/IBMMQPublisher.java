@@ -17,7 +17,8 @@ public class IBMMQPublisher {
     private final boolean isTopic;
     private final IBMMQQueueOptions queueOptions;
 
-    private volatile JMSContext jmsContext;
+    private JMSContext jmsContext;
+    private boolean closed;
 
     /**
      * Creates a publisher bound to a specific destination.
@@ -141,23 +142,25 @@ public class IBMMQPublisher {
     /**
      * Closes the underlying JMS context.
      */
-    public void close() {
+    public synchronized void close() {
+        closed = true;
         if (jmsContext != null) {
             try {
                 jmsContext.close();
             } catch (Exception e) {
                 log.warn("Error closing JMS context for '{}'", destinationName, e);
+            } finally {
+                jmsContext = null;
             }
         }
     }
 
-    private JMSContext getOrCreateContext() {
+    private synchronized JMSContext getOrCreateContext() {
+        if (closed) {
+            throw new JMSRuntimeException("IBM MQ publisher for '" + destinationName + "' is closed");
+        }
         if (jmsContext == null) {
-            synchronized (this) {
-                if (jmsContext == null) {
-                    jmsContext = connectionFactory.createContext();
-                }
-            }
+            jmsContext = connectionFactory.createContext();
         }
         return jmsContext;
     }
