@@ -1,4 +1,4 @@
-package com.guicedee.ibmmq.test;
+package com.guicedee.ibmmq.test.reset;
 
 import com.google.inject.Key;
 import com.google.inject.name.Names;
@@ -12,6 +12,9 @@ import com.guicedee.ibmmq.IBMMQQueueOptions;
 import com.guicedee.ibmmq.implementations.IBMMQModule;
 import com.guicedee.ibmmq.implementations.IBMMQPostStartup;
 import com.guicedee.ibmmq.implementations.IBMMQPreStartup;
+import com.ibm.msg.client.jakarta.jms.JmsFactoryFactory;
+import com.ibm.msg.client.jakarta.wmq.WMQConstants;
+import jakarta.jms.JMSContext;
 import jakarta.jms.JMSException;
 import jakarta.jms.Message;
 import org.junit.jupiter.api.Tag;
@@ -37,6 +40,7 @@ public class IBMMQResetTest {
     private static final String QUEUE = "IBMMQ_RESET_QUEUE_QUEUE_NAME";
     private static final String A = "DEV.QUEUE.1";
     private static final String B = "DEV.QUEUE.2";
+    private static final String CALLER = "DEV.QUEUE.3";
     private static final LinkedBlockingQueue<String> RECEIVED = new LinkedBlockingQueue<>();
 
     @Test
@@ -61,6 +65,20 @@ public class IBMMQResetTest {
                 set(properties, "IBMMQ_RESET_CONNECTION_PORT", String.valueOf(broker.getMappedPort(1414)));
                 set(properties, "IBMMQ_RESET_CONNECTION_PASSWORD", password);
 
+                // Caller-owned JMS context and consumer on another queue: Guice must never touch them.
+                var factory = JmsFactoryFactory.getInstance(WMQConstants.JAKARTA_WMQ_PROVIDER).createConnectionFactory();
+                factory.setStringProperty(WMQConstants.WMQ_HOST_NAME, broker.getHost());
+                factory.setIntProperty(WMQConstants.WMQ_PORT, broker.getMappedPort(1414));
+                factory.setStringProperty(WMQConstants.WMQ_QUEUE_MANAGER, "QM1");
+                factory.setStringProperty(WMQConstants.WMQ_CHANNEL, "DEV.APP.SVRCONN");
+                factory.setIntProperty(WMQConstants.WMQ_CONNECTION_MODE, WMQConstants.WMQ_CM_CLIENT);
+                factory.setBooleanProperty(WMQConstants.USER_AUTHENTICATION_MQCSP, true);
+                try (JMSContext caller = factory.createContext("app", password)) {
+                var callerQueue = caller.createQueue("queue:///" + CALLER);
+                var callerConsumer = caller.createConsumer(callerQueue);
+                caller.createProducer().send(callerQueue, "caller-before");
+                assertEquals("caller-before", callerConsumer.receiveBody(String.class, 5000));
+
                 var first = context.inject();
                 awaitReady(context);
                 assertQueueHandles(broker, A, 1);
@@ -81,6 +99,9 @@ public class IBMMQResetTest {
                 context.destroy();
                 assertQueueHandles(broker, B, 0);
                 assertClean(idlePollers);
+                assertQueueHandles(broker, CALLER, 1);
+                caller.createProducer().send(callerQueue, "caller-after");
+                assertEquals("caller-after", callerConsumer.receiveBody(String.class, 5000));
                 oldPublisher.publish("stale-publisher");
                 assertQueueHandles(broker, A, 0);
 
@@ -97,7 +118,9 @@ public class IBMMQResetTest {
                 awaitReady(context);
                 assertNull(disabled.getExistingBinding(publisher(B)));
                 assertClean(idlePollers);
-                System.out.println("IBMMQ_RESET_OK A=1 B=1 afterDestroy=0 pollers=0 failedStart=clean disabled=0");
+                assertQueueHandles(broker, CALLER, 1);
+                System.out.println("IBMMQ_RESET_OK A=1 B=1 afterDestroy=0 pollers=0 failedStart=clean disabled=0 caller=intact");
+                }
             } finally {
                 try {
                     context.destroy();

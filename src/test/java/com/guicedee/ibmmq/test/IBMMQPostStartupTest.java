@@ -52,6 +52,8 @@ class IBMMQPostStartupTest {
 
     @AfterAll
     static void stopMQ() {
+        // Destroy the injector so later tests in the same JVM start from a clean lifecycle.
+        IGuiceContext.instance().destroy();
         if (mqContainer != null) {
             mqContainer.stop();
         }
@@ -70,7 +72,9 @@ class IBMMQPostStartupTest {
                 .getConfig()
                 .setClasspathScanning(true)
                 .setAnnotationScanning(true)
-                .setFieldScanning(true);
+                .setFieldScanning(true)
+                // Keep the reset fixture's annotated classes (see ResetFixtureRejectList) out of this scan.
+                .setExcludePackages(true);
 
         IGuiceContext.instance().inject();
 
