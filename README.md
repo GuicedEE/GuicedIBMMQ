@@ -4,7 +4,7 @@ Annotation-driven IBM MQ integration for Guiced using the IBM MQ JMS client.
 
 ## Quick Start
 
-1. Add `guiced.net:ibmmq` dependency
+1. Add `com.guicedee:ibmmq` dependency
 2. Define a connection on `package-info.java` or any class:
    ```java
    @IBMMQConnectionOptions(
@@ -53,7 +53,7 @@ With a broker running, build and launch the example from `GuicedEE/examples/IBMM
 
 ```sh
 mvn package
-java --module-path 'target/ibmmq-basic-example-2.7.0-SNAPSHOT.jar:target/libs/2.7.0-SNAPSHOT' \
+java --module-path 'target/ibmmq-basic-example-2.7.0.jar:target/libs/2.7.0' \
   --module com.guicedee.examples.ibmmq.basic/com.guicedee.examples.ibmmq.basic.IBMMQExample
 ```
 
